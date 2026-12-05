@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -80,6 +81,7 @@ import androidx.compose.ui.unit.sp
 import app.entitled.launcher.BuildConfig
 import app.entitled.launcher.data.launcher.QuestPlatform
 import app.entitled.launcher.data.model.WallpaperStyle
+import app.entitled.launcher.data.network.SelfUpdateState
 import app.entitled.launcher.ui.FormatUtils
 import app.entitled.launcher.ui.MainViewModel
 import app.entitled.launcher.ui.theme.HorizonColors
@@ -109,6 +111,7 @@ fun SettingsModal(
     val permissions by viewModel.permissions.collectAsState()
     val storage by viewModel.storage.collectAsState()
     val installedApps by viewModel.installedApps.collectAsState()
+    val selfUpdateState by viewModel.selfUpdateState.collectAsState()
 
     val appLabelsByPkg = remember(installedApps, prefs.customLabels) {
         installedApps.associate { app ->
@@ -190,27 +193,94 @@ fun SettingsModal(
                     }
                 }
 
-                // Subtle device summary anchored at sidebar bottom
+                // Subtle update check + device summary anchored at sidebar bottom
                 val vrOs = QuestPlatform.getVrOsVersion()
                 val osLine = if (QuestPlatform.isQuest()) "Horizon OS v$vrOs" else "Android ${Build.VERSION.RELEASE}"
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                        .padding(horizontal = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = osLine,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = g.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${FormatUtils.formatBytes(storage.availableBytes)} free",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = g.textMuted
-                    )
+                    val updateStatusText = when (val st = selfUpdateState) {
+                        is SelfUpdateState.Available -> "Update ${st.release.tag}"
+                        is SelfUpdateState.Downloading -> "Updating ${(st.progress * 100).toInt()}%"
+                        is SelfUpdateState.Installing -> "Installing…"
+                        SelfUpdateState.Checking -> "Checking…"
+                        SelfUpdateState.UpToDate -> "Up to date"
+                        is SelfUpdateState.Error -> "Check failed"
+                        SelfUpdateState.Idle -> "Check for updates"
+                    }
+                    val updateAvailable = selfUpdateState is SelfUpdateState.Available
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (updateAvailable) HorizonColors.MetaBlue.copy(alpha = 0.22f) else g.baseFrost)
+                            .border(
+                                0.75.dp,
+                                if (updateAvailable) HorizonColors.MetaBlueBright.copy(alpha = 0.6f) else g.specularMid,
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable(
+                                enabled = selfUpdateState !is SelfUpdateState.Checking &&
+                                    selfUpdateState !is SelfUpdateState.Downloading &&
+                                    selfUpdateState !is SelfUpdateState.Installing
+                            ) {
+                                if (updateAvailable) viewModel.installSelfUpdate()
+                                else viewModel.checkForAppUpdate(silent = false)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (selfUpdateState is SelfUpdateState.UpToDate) {
+                            Icon(
+                                Icons.Rounded.CheckCircle,
+                                contentDescription = null,
+                                tint = HorizonColors.StatusGreen,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        } else if (updateAvailable) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(HorizonColors.MetaBlueBright)
+                            )
+                        }
+                        Text(
+                            text = updateStatusText,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (updateAvailable) FontWeight.SemiBold else FontWeight.Medium,
+                            color = when {
+                                updateAvailable -> Color.White
+                                selfUpdateState is SelfUpdateState.UpToDate -> HorizonColors.StatusGreen
+                                selfUpdateState is SelfUpdateState.Error -> HorizonColors.StatusRose
+                                else -> g.textSecondary
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = osLine,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = g.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${FormatUtils.formatBytes(storage.availableBytes)} free",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = g.textMuted
+                        )
+                    }
                 }
             }
 
@@ -256,7 +326,76 @@ fun SettingsModal(
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(14.dp))
+
+                // Compact frosted update banner when a newer GitHub release is available or downloading
+                when (val st = selfUpdateState) {
+                    is SelfUpdateState.Available,
+                    is SelfUpdateState.Downloading,
+                    is SelfUpdateState.Installing -> {
+                        val rel = when (st) {
+                            is SelfUpdateState.Available -> st.release
+                            is SelfUpdateState.Downloading -> st.release
+                            is SelfUpdateState.Installing -> st.release
+                            else -> null
+                        }
+                        if (rel != null) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 14.dp)
+                                    .liquidGlass(shape = RoundedCornerShape(18.dp), strong = false, tint = HorizonColors.MetaBlue)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = when (st) {
+                                                is SelfUpdateState.Downloading -> "Downloading ${rel.tag}…"
+                                                is SelfUpdateState.Installing -> "Confirm system install prompt…"
+                                                else -> "Update ${rel.tag} available"
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = g.textPrimary
+                                        )
+                                        if (rel.apkSizeBytes > 0L) {
+                                            Text(
+                                                text = FormatUtils.formatBytes(rel.apkSizeBytes),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = g.textMuted
+                                            )
+                                        }
+                                    }
+                                    if (st is SelfUpdateState.Available) {
+                                        SmallSettingsPill(
+                                            label = "Update",
+                                            primary = true,
+                                            onClick = { viewModel.installSelfUpdate() }
+                                        )
+                                    }
+                                }
+                                if (st is SelfUpdateState.Downloading) {
+                                    LinearProgressIndicator(
+                                        progress = { st.progress.coerceIn(0f, 1f) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                            .clip(CircleShape),
+                                        color = HorizonColors.MetaBlueBright,
+                                        trackColor = g.textMuted.copy(alpha = 0.22f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    else -> Unit
+                }
 
                 AnimatedContent(
                     targetState = activeSection,

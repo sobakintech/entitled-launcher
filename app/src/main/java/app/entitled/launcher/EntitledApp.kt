@@ -8,6 +8,7 @@ import app.entitled.launcher.data.install.AppInstaller
 import app.entitled.launcher.data.launcher.LauncherRepository
 import app.entitled.launcher.data.launcher.MetaMetadataRepository
 import app.entitled.launcher.data.launcher.PlaytimeTracker
+import app.entitled.launcher.data.network.AppUpdater
 import app.entitled.launcher.data.network.MirrorHttpClient
 import app.entitled.launcher.data.network.TelegramConfigFetcher
 import app.entitled.launcher.data.storage.PreferencesStore
@@ -41,6 +42,8 @@ class EntitledApp : Application(), ImageLoaderFactory {
         private set
     lateinit var playtimeTracker: PlaytimeTracker
         private set
+    lateinit var appUpdater: AppUpdater
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -69,6 +72,7 @@ class EntitledApp : Application(), ImageLoaderFactory {
         metaMetadataRepository = MetaMetadataRepository(this, mirrorHttp.httpClient)
         launcherRepository = LauncherRepository(this, metaMetadataRepository, catalogRepository)
         playtimeTracker = PlaytimeTracker(this)
+        appUpdater = AppUpdater(this, mirrorHttp.httpClient)
     }
 
     override fun newImageLoader(): ImageLoader {

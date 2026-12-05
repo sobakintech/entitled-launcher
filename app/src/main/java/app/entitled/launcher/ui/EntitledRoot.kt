@@ -84,6 +84,7 @@ import app.entitled.launcher.data.model.AppGroup
 import app.entitled.launcher.data.model.AppType
 import app.entitled.launcher.data.model.CatalogSyncState
 import app.entitled.launcher.data.model.DownloadStatus
+import app.entitled.launcher.data.network.SelfUpdateState
 import app.entitled.launcher.ui.screens.AppManagementOverlay
 import app.entitled.launcher.ui.screens.CatalogGameDetailOverlay
 import app.entitled.launcher.ui.screens.CatalogScreen
@@ -127,6 +128,8 @@ fun EntitledRoot(viewModel: MainViewModel) {
     val editMode by viewModel.editMode.collectAsState()
     val playtimeByPkg by viewModel.playtimeByPkg.collectAsState()
     val storage by viewModel.storage.collectAsState()
+    val selfUpdateState by viewModel.selfUpdateState.collectAsState()
+    val hasAppUpdate = selfUpdateState is SelfUpdateState.Available || selfUpdateState is SelfUpdateState.Downloading
 
     val snackbarHostState = remember { SnackbarHostState() }
     val glassTokens = if (prefs.darkGlass) DarkGlassTokens else LightGlassTokens
@@ -234,6 +237,7 @@ fun EntitledRoot(viewModel: MainViewModel) {
                         favoritesCount = prefs.favoritePackages.size,
                         totalCatalogCount = catalogGames.size,
                         activeDownloadCount = activeDownloadCount,
+                        hasAppUpdate = hasAppUpdate,
                         isSyncing = syncState is CatalogSyncState.Syncing,
                         searchExpanded = searchExpanded,
                         searchQuery = searchQuery,
@@ -417,6 +421,7 @@ private fun SplitSpatialTopBar(
     favoritesCount: Int,
     totalCatalogCount: Int,
     activeDownloadCount: Int,
+    hasAppUpdate: Boolean,
     isSyncing: Boolean,
     searchExpanded: Boolean,
     searchQuery: String,
@@ -606,11 +611,23 @@ private fun SplitSpatialTopBar(
                     onClick = onToggleSearch
                 )
 
-                CircularGlassOrb(
-                    icon = Icons.Rounded.Settings,
-                    contentDescription = "Settings",
-                    onClick = onOpenSettings
-                )
+                Box {
+                    CircularGlassOrb(
+                        icon = Icons.Rounded.Settings,
+                        contentDescription = "Settings",
+                        onClick = onOpenSettings
+                    )
+                    if (hasAppUpdate) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(3.dp)
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(HorizonColors.MetaBlueBright)
+                        )
+                    }
+                }
             }
         }
 

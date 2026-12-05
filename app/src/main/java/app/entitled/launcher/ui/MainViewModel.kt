@@ -17,6 +17,8 @@ import app.entitled.launcher.data.model.LauncherPreferences
 import app.entitled.launcher.data.model.LibrarySort
 import app.entitled.launcher.data.model.MirrorConfig
 import app.entitled.launcher.data.model.WallpaperStyle
+import app.entitled.launcher.data.network.AppReleaseInfo
+import app.entitled.launcher.data.network.SelfUpdateState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -134,6 +136,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _storage = MutableStateFlow(StorageSummary(0L, 0L))
     val storage: StateFlow<StorageSummary> = _storage.asStateFlow()
 
+    val selfUpdateState: StateFlow<SelfUpdateState> = app.appUpdater.state
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
@@ -144,6 +148,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshInstalledApps()
         refreshSystemState(force = true)
         autoBootstrapIfNeeded()
+        checkForAppUpdate(silent = true)
     }
 
     fun selectTab(tab: NavTab) {
@@ -637,6 +642,62 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun shouldForcePermissionRefresh(): Boolean =
         _showSettingsModal.value || !launcherPrefs.value.hasCompletedOnboarding
+
+    fun checkForAppUpdate(silent: Boolean = false) {
+        val current = app.appUpdater.state.value
+        if (current is SelfUpdateState.Checking || current is SelfUpdateState.Downloading || current is SelfUpdateState.Installing) {
+            return
+        }
+        if (!silent) {
+            app.appUpdater.setState(SelfUpdateState.Checking)
+        }
+        viewModelScope.launch {
+            app.appUpdater.checkLatestRelease()
+                .onSuccess { release ->
+                    app.appUpdater.setState(
+                        when {
+                            release != null -> SelfUpdateState.Available(release)
+                            !silent -> SelfUpdateState.UpToDate
+                            else -> SelfUpdateState.Idle
+                        }
+                    )
+                }
+                .onFailure { err ->
+                    if (!silent) {
+                        app.appUpdater.setState(SelfUpdateState.Error(err.message ?: "Update check failed"))
+                    }
+                }
+        }
+    }
+
+    fun installSelfUpdate() {
+        val release: AppReleaseInfo = when (val s = app.appUpdater.state.value) {
+            is SelfUpdateState.Available -> s.release
+            else -> return
+        }
+        if (!app.appInstaller.canInstallUnknownApps()) {
+            _messages.tryEmit("Grant 'Install unknown apps' first")
+            app.appInstaller.openInstallUnknownAppsSettings()
+            return
+        }
+        app.appUpdater.setState(SelfUpdateState.Downloading(release, 0f))
+        viewModelScope.launch {
+            app.appUpdater.downloadReleaseApk(release) { progress ->
+                app.appUpdater.setState(SelfUpdateState.Downloading(release, progress))
+            }.onSuccess { apkFile ->
+                app.appUpdater.setState(SelfUpdateState.Installing(release))
+                val res = app.appInstaller.installViaPackageInstaller(apkFile, "self_update", app.packageName)
+                res.onFailure {
+                    app.appInstaller.launchApkInstallerFallback(apkFile)
+                        .onFailure { err ->
+                            app.appUpdater.setState(SelfUpdateState.Error(err.message ?: "Could not start installer"))
+                        }
+                }
+            }.onFailure { err ->
+                app.appUpdater.setState(SelfUpdateState.Error(err.message ?: "Download failed"))
+            }
+        }
+    }
 
     private fun readPermissions(): PermissionStatus = PermissionStatus(
         allFilesAccess = app.appInstaller.hasAllFilesAccess(),

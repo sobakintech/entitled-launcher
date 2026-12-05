@@ -37,19 +37,37 @@ class InstallResultReceiver : BroadcastReceiver() {
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> {
-                app.downloadManager.onInstallSessionSuccess(taskId, packageName)
+                if (taskId != "self_update") {
+                    app.downloadManager.onInstallSessionSuccess(taskId, packageName)
+                }
             }
             PackageInstaller.STATUS_FAILURE_ABORTED -> {
-                app.downloadManager.onInstallSessionAborted(taskId)
+                if (taskId == "self_update") {
+                    app.appUpdater.onInstallAborted()
+                } else {
+                    app.downloadManager.onInstallSessionAborted(taskId)
+                }
             }
             PackageInstaller.STATUS_FAILURE_CONFLICT,
             PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> {
-                app.downloadManager.onInstallSessionConflict(taskId, statusMsg)
+                if (taskId == "self_update") {
+                    app.appUpdater.onInstallFailed("Signing key mismatch — uninstall current build first.")
+                } else {
+                    app.downloadManager.onInstallSessionConflict(taskId, statusMsg)
+                }
             }
             PackageInstaller.STATUS_FAILURE_STORAGE -> {
-                app.downloadManager.onInstallSessionFailed(taskId, "Not enough storage space to install.")
+                if (taskId == "self_update") {
+                    app.appUpdater.onInstallFailed("Not enough storage space to update.")
+                } else {
+                    app.downloadManager.onInstallSessionFailed(taskId, "Not enough storage space to install.")
+                }
             }
             else -> {
+                if (taskId == "self_update") {
+                    app.appUpdater.onInstallFailed(statusMsg.ifBlank { "Update failed (code $status)" })
+                    return
+                }
                 val lower = statusMsg.lowercase()
                 if (lower.contains("update_incompatible") || lower.contains("signatures do not match") || lower.contains("conflict")) {
                     app.downloadManager.onInstallSessionConflict(taskId, statusMsg)
