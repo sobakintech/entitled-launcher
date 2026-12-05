@@ -22,7 +22,9 @@ fun localProp(key: String): String =
         .replace("\"", "\\\"")
 
 val buildTime: ZonedDateTime = ZonedDateTime.now()
-val buildVersionCode: Int = buildTime.format(DateTimeFormatter.ofPattern("yyMMddHH")).toInt()
+val envVersion: String? = System.getenv("BUILD_VERSION")?.trim()?.takeIf { it.all(Char::isDigit) && it.isNotEmpty() }
+val buildVersionCode: Int = envVersion?.toIntOrNull()
+    ?: buildTime.format(DateTimeFormatter.ofPattern("yyMMddHH")).toInt()
 val buildVersionName: String = buildVersionCode.toString()
 
 android {
@@ -42,13 +44,17 @@ android {
     }
 
     signingConfigs {
-        val ksPath = System.getenv("KEYSTORE_FILE")
+        val ksPath = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+            ?: localProps.getProperty("signing.keystoreFile")?.takeIf { it.isNotBlank() }
         if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
             create("release") {
                 storeFile = file(ksPath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storePassword = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+                    ?: localProps.getProperty("signing.keystorePassword")
+                keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() }
+                    ?: localProps.getProperty("signing.keyAlias")
+                keyPassword = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+                    ?: localProps.getProperty("signing.keyPassword")
             }
         }
     }
