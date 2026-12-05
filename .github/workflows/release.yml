@@ -1,0 +1,78 @@
+name: Build & Release
+
+# Disabled for automatic runs while the repository is private to avoid using CI minutes.
+# Uncomment the `push` block below once the repo is public.
+on:
+  # push:
+  #   branches:
+  #     - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Decode release keystore (if configured)
+        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Compute release version
+        id: version
+        run: |
+          VERSION="$(date -u +%Y.%m.%d)"
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VRSRC_API_KEY: ${{ secrets.VRSRC_API_KEY }}
+          VRSRC_CLIENT_ID: ${{ secrets.VRSRC_CLIENT_ID }}
+          VRSRC_BUILD_SECRET: ${{ secrets.VRSRC_BUILD_SECRET }}
+        run: ./gradlew assembleRelease
+
+      - name: Prepare release APK
+        run: |
+          APK_PATH="app/build/outputs/apk/release/app-release.apk"
+          OUT_APK="entitled-${{ steps.version.outputs.name }}.apk"
+          cp "$APK_PATH" "$OUT_APK"
+          echo "APK_FILE=$OUT_APK" >> "$GITHUB_ENV"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: entitled-${{ steps.version.outputs.name }}
+          path: ${{ env.APK_FILE }}
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Entitled ${{ steps.version.outputs.name }}
+          generate_release_notes: true
+          files: ${{ env.APK_FILE }}
