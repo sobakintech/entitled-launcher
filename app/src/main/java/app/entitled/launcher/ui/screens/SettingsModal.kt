@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
@@ -981,14 +982,14 @@ private fun SmallSettingsPill(
 private fun StatusDotLabel(label: String, color: Color) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.padding(horizontal = 4.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(color)
+        Icon(
+            imageVector = Icons.Rounded.CheckCircle,
+            contentDescription = label,
+            tint = color,
+            modifier = Modifier.size(18.dp)
         )
         Text(
             text = label,
@@ -1000,7 +1001,7 @@ private fun StatusDotLabel(label: String, color: Color) {
 }
 
 @Composable
-private fun PasteServerJsonOverlay(
+internal fun PasteServerJsonOverlay(
     onDismiss: () -> Unit,
     onImport: (String) -> Unit
 ) {

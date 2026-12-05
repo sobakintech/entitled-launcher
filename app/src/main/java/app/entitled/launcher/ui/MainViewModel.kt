@@ -632,6 +632,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setLaunchOnBoot(enabled: Boolean) =
         app.prefsStore.updateLauncherPrefs { it.copy(launchOnBoot = enabled) }
 
+    fun completeOnboarding() =
+        app.prefsStore.updateLauncherPrefs { it.copy(hasCompletedOnboarding = true) }
+
+    fun shouldForcePermissionRefresh(): Boolean =
+        _showSettingsModal.value || !launcherPrefs.value.hasCompletedOnboarding
+
     private fun readPermissions(): PermissionStatus = PermissionStatus(
         allFilesAccess = app.appInstaller.hasAllFilesAccess(),
         installUnknownApps = app.appInstaller.canInstallUnknownApps(),

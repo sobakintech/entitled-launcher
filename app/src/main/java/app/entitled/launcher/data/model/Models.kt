@@ -177,7 +177,8 @@ data class LauncherPreferences(
     val dockShortcutTarget: DockShortcutTarget = DockShortcutTarget.OFF,
     val dockShortcutTrigger: DockShortcutTrigger = DockShortcutTrigger.DOUBLE_CLICK,
     val doubleClickWindowMs: Int = 550,
-    val launchOnBoot: Boolean = false
+    val launchOnBoot: Boolean = false,
+    val hasCompletedOnboarding: Boolean = false
 )
 
 @Serializable

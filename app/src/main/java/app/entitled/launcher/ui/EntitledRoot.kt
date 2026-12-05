@@ -92,6 +92,7 @@ import app.entitled.launcher.ui.screens.DownloadsScreen
 import app.entitled.launcher.ui.screens.GlobalSearchScreen
 import app.entitled.launcher.ui.screens.InstallAssistantOverlay
 import app.entitled.launcher.ui.screens.LauncherScreen
+import app.entitled.launcher.ui.screens.OnboardingModal
 import app.entitled.launcher.ui.screens.SettingsModal
 import app.entitled.launcher.ui.theme.DarkGlassTokens
 import app.entitled.launcher.ui.theme.HorizonColors
@@ -183,7 +184,8 @@ fun EntitledRoot(viewModel: MainViewModel) {
         }
     }
 
-    val hasFullModal = showSettings || selectedAppSheet != null || selectedCatalogSheet != null || showCreateGroup || installAssistantTask != null
+    val showOnboarding = !prefs.hasCompletedOnboarding
+    val hasFullModal = showOnboarding || showSettings || selectedAppSheet != null || selectedCatalogSheet != null || showCreateGroup || installAssistantTask != null
     val wallpaperBlur by animateDpAsState(if (hasFullModal) 22.dp else 0.dp, tween(240), label = "wpBlur")
     val contentBlur by animateDpAsState(if (hasFullModal) 16.dp else 0.dp, tween(240), label = "contentBlur")
 
@@ -385,6 +387,14 @@ fun EntitledRoot(viewModel: MainViewModel) {
                         onInstallNow = { viewModel.installDownload(task.id) }
                     )
                 }
+            }
+
+            // First-launch guided onboarding modal
+            AnimatedVisibility(visible = showOnboarding, enter = modalEnter, exit = modalExit) {
+                OnboardingModal(
+                    viewModel = viewModel,
+                    onFinish = viewModel::completeOnboarding
+                )
             }
         }
     }

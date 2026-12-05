@@ -78,13 +78,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.refreshSystemState()
+        viewModel.refreshSystemState(force = viewModel.shouldForcePermissionRefresh())
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
-            viewModel.refreshSystemState()
+            viewModel.refreshSystemState(force = viewModel.shouldForcePermissionRefresh())
         }
     }
 
