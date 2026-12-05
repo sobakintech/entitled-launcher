@@ -1,0 +1,2 @@
+-keep class net.sf.sevenzipjbinding.** { *; }
+-keep class app.entitled.launcher.data.model.** { *; }
