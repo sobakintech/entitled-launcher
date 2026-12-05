@@ -22,8 +22,8 @@ fun localProp(key: String): String =
         .replace("\"", "\\\"")
 
 val buildTime: ZonedDateTime = ZonedDateTime.now()
-val buildVersionName: String = buildTime.format(DateTimeFormatter.ofPattern("yyyy.MM.dd"))
 val buildVersionCode: Int = buildTime.format(DateTimeFormatter.ofPattern("yyMMddHH")).toInt()
+val buildVersionName: String = buildVersionCode.toString()
 
 android {
     namespace = "app.entitled.launcher"

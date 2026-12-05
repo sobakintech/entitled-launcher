@@ -42,7 +42,7 @@ jobs:
       - name: Compute release version
         id: version
         run: |
-          VERSION="$(date -u +%Y.%m.%d)"
+          VERSION="$(date -u +%y%m%d%H)"
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
