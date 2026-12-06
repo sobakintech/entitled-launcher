@@ -78,7 +78,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        viewModel.startTelemetry()
         viewModel.refreshSystemState(force = viewModel.shouldForcePermissionRefresh())
+    }
+
+    override fun onPause() {
+        viewModel.stopTelemetry()
+        super.onPause()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

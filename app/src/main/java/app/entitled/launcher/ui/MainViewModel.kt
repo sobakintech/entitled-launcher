@@ -19,6 +19,7 @@ import app.entitled.launcher.data.model.MirrorConfig
 import app.entitled.launcher.data.model.WallpaperStyle
 import app.entitled.launcher.data.network.AppReleaseInfo
 import app.entitled.launcher.data.network.SelfUpdateState
+import app.entitled.launcher.data.system.DeviceTelemetry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,6 +91,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _showSettingsModal = MutableStateFlow(false)
     val showSettingsModal: StateFlow<Boolean> = _showSettingsModal.asStateFlow()
+
+    private val _showSystemStatusModal = MutableStateFlow(false)
+    val showSystemStatusModal: StateFlow<Boolean> = _showSystemStatusModal.asStateFlow()
+
+    val deviceTelemetry: StateFlow<DeviceTelemetry> = app.deviceMonitor.telemetry
 
     private val _selectedAppSheet = MutableStateFlow<InstalledApp?>(null)
     val selectedAppSheet: StateFlow<InstalledApp?> = _selectedAppSheet.asStateFlow()
@@ -344,6 +350,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _showSettingsModal.value = false
             return true
         }
+        if (_showSystemStatusModal.value) {
+            closeSystemStatusModal()
+            return true
+        }
         if (_searchExpanded.value) {
             toggleSearch()
             return true
@@ -373,6 +383,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun closeSettingsModal() {
         _showSettingsModal.value = false
+    }
+
+    fun toggleSystemStatusModal() {
+        if (_showSystemStatusModal.value) {
+            closeSystemStatusModal()
+        } else {
+            openSystemStatusModal()
+        }
+    }
+
+    fun openSystemStatusModal() {
+        _openBubblePopover.value = null
+        refreshSystemState(force = true)
+        app.deviceMonitor.setHighFrequency(true)
+        _showSystemStatusModal.value = true
+    }
+
+    fun closeSystemStatusModal() {
+        _showSystemStatusModal.value = false
+        app.deviceMonitor.setHighFrequency(false)
+    }
+
+    fun startTelemetry() {
+        app.deviceMonitor.startMonitoring()
+    }
+
+    fun stopTelemetry() {
+        app.deviceMonitor.stopMonitoring()
+    }
+
+    fun refreshNetworkPing() {
+        app.deviceMonitor.refreshPing()
+    }
+
+    fun showMessage(message: String) {
+        _messages.tryEmit(message)
     }
 
     fun toggleSearch() {

@@ -61,7 +61,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,9 +71,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -85,6 +91,7 @@ import app.entitled.launcher.data.model.AppType
 import app.entitled.launcher.data.model.CatalogSyncState
 import app.entitled.launcher.data.model.DownloadStatus
 import app.entitled.launcher.data.network.SelfUpdateState
+import app.entitled.launcher.ui.screens.AmbientStatusStrip
 import app.entitled.launcher.ui.screens.AppManagementOverlay
 import app.entitled.launcher.ui.screens.CatalogGameDetailOverlay
 import app.entitled.launcher.ui.screens.CatalogScreen
@@ -95,6 +102,7 @@ import app.entitled.launcher.ui.screens.InstallAssistantOverlay
 import app.entitled.launcher.ui.screens.LauncherScreen
 import app.entitled.launcher.ui.screens.OnboardingModal
 import app.entitled.launcher.ui.screens.SettingsModal
+import app.entitled.launcher.ui.screens.SystemStatusModal
 import app.entitled.launcher.ui.theme.DarkGlassTokens
 import app.entitled.launcher.ui.theme.HorizonColors
 import app.entitled.launcher.ui.theme.LightGlassTokens
@@ -118,6 +126,8 @@ fun EntitledRoot(viewModel: MainViewModel) {
     val installedApps by viewModel.installedApps.collectAsState()
     val prefs by viewModel.launcherPrefs.collectAsState()
     val showSettings by viewModel.showSettingsModal.collectAsState()
+    val showSystemStatus by viewModel.showSystemStatusModal.collectAsState()
+    val telemetry by viewModel.deviceTelemetry.collectAsState()
     val selectedAppSheet by viewModel.selectedAppSheet.collectAsState()
     val selectedCatalogSheet by viewModel.selectedCatalogSheet.collectAsState()
     val installAssistantTaskId by viewModel.installAssistantTaskId.collectAsState()
@@ -133,6 +143,8 @@ fun EntitledRoot(viewModel: MainViewModel) {
 
     val snackbarHostState = remember { SnackbarHostState() }
     val glassTokens = if (prefs.darkGlass) DarkGlassTokens else LightGlassTokens
+    var statusStripBottomPx by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { msg ->
@@ -228,6 +240,15 @@ fun EntitledRoot(viewModel: MainViewModel) {
                         .safeDrawingPadding()
                         .padding(innerPadding)
                 ) {
+                    AmbientStatusStrip(
+                        telemetry = telemetry,
+                        active = showSystemStatus,
+                        onClick = viewModel::toggleSystemStatusModal,
+                        modifier = Modifier.onGloballyPositioned { coords ->
+                            statusStripBottomPx = coords.positionInRoot().y + coords.size.height
+                        }
+                    )
+
                     SplitSpatialTopBar(
                         selectedTab = selectedTab,
                         libraryFilter = libraryFilter,
@@ -284,6 +305,31 @@ fun EntitledRoot(viewModel: MainViewModel) {
                 SettingsModal(
                     viewModel = viewModel,
                     onDismiss = viewModel::closeSettingsModal
+                )
+            }
+
+            // Top-right anchored Headset Telemetry Dropdown (drops directly beneath the status pill)
+            val dropdownEnter = fadeIn(tween(150)) + scaleIn(
+                initialScale = 0.94f,
+                transformOrigin = TransformOrigin(1f, 0f),
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+            val dropdownExit = fadeOut(tween(120)) + scaleOut(
+                targetScale = 0.95f,
+                transformOrigin = TransformOrigin(1f, 0f)
+            )
+            AnimatedVisibility(visible = showSystemStatus, enter = dropdownEnter, exit = dropdownExit) {
+                val anchorTopDp = with(density) { statusStripBottomPx.toDp() }
+                SystemStatusModal(
+                    telemetry = telemetry,
+                    storage = storage,
+                    anchorTop = anchorTopDp,
+                    onRefreshPing = viewModel::refreshNetworkPing,
+                    onCopyIp = { ip -> viewModel.showMessage("Copied $ip") },
+                    onDismiss = viewModel::closeSystemStatusModal
                 )
             }
 
@@ -450,7 +496,7 @@ private fun SplitSpatialTopBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 32.dp, end = 32.dp, top = 14.dp, bottom = 10.dp)
+            .padding(start = 32.dp, end = 32.dp, top = 6.dp, bottom = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
