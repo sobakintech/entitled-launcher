@@ -20,6 +20,8 @@ import app.entitled.launcher.data.model.WallpaperStyle
 import app.entitled.launcher.data.network.AppReleaseInfo
 import app.entitled.launcher.data.network.SelfUpdateState
 import app.entitled.launcher.data.system.DeviceTelemetry
+import app.entitled.launcher.service.PowerAlertReceiver
+import app.entitled.launcher.service.PowerMonitorService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,7 +64,8 @@ enum class CatalogFilter(val label: String) {
 data class PermissionStatus(
     val allFilesAccess: Boolean = false,
     val installUnknownApps: Boolean = false,
-    val usageStatsAccess: Boolean = false
+    val usageStatsAccess: Boolean = false,
+    val notificationsGranted: Boolean = true
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -683,6 +686,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setLaunchOnBoot(enabled: Boolean) =
         app.prefsStore.updateLauncherPrefs { it.copy(launchOnBoot = enabled) }
 
+    fun setPowerDisconnectAlert(enabled: Boolean) {
+        app.prefsStore.updateLauncherPrefs { it.copy(powerDisconnectAlert = enabled) }
+        PowerMonitorService.syncState(app, enabled)
+    }
+
+    fun setPowerDisconnectSound(enabled: Boolean) =
+        app.prefsStore.updateLauncherPrefs { it.copy(powerDisconnectSound = enabled) }
+
+    fun testPowerDisconnectAlert() {
+        val playSound = launcherPrefs.value.powerDisconnectSound
+        PowerAlertReceiver.postDisconnectAlert(
+            context = app,
+            playChime = playSound,
+            isTest = true
+        )
+    }
+
     fun completeOnboarding() =
         app.prefsStore.updateLauncherPrefs { it.copy(hasCompletedOnboarding = true) }
 
@@ -748,6 +768,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun readPermissions(): PermissionStatus = PermissionStatus(
         allFilesAccess = app.appInstaller.hasAllFilesAccess(),
         installUnknownApps = app.appInstaller.canInstallUnknownApps(),
-        usageStatsAccess = app.playtimeTracker.hasUsageStatsPermission()
+        usageStatsAccess = app.playtimeTracker.hasUsageStatsPermission(),
+        notificationsGranted = PowerAlertReceiver.hasNotificationPermission(app)
     )
 }

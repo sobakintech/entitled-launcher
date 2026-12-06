@@ -13,6 +13,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import app.entitled.launcher.service.PowerMonitorService
 import app.entitled.launcher.ui.EntitledRoot
 import app.entitled.launcher.ui.MainViewModel
 import app.entitled.launcher.ui.theme.EntitledTheme
@@ -79,6 +80,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.startTelemetry()
+        PowerMonitorService.syncState(this, viewModel.launcherPrefs.value.powerDisconnectAlert)
         viewModel.refreshSystemState(force = viewModel.shouldForcePermissionRefresh())
     }
 

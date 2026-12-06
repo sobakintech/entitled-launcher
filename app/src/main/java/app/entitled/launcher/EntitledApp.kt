@@ -15,6 +15,8 @@ import app.entitled.launcher.data.storage.PreferencesStore
 import app.entitled.launcher.data.system.DeviceMonitor
 import app.entitled.launcher.service.DownloadManager
 import app.entitled.launcher.service.DownloadService
+import app.entitled.launcher.service.PowerAlertReceiver
+import app.entitled.launcher.service.PowerMonitorService
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
@@ -51,6 +53,8 @@ class EntitledApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         DownloadService.createNotificationChannel(this)
+        PowerAlertReceiver.createNotificationChannel(this)
+        PowerMonitorService.createServiceChannel(this)
 
         prefsStore = PreferencesStore(this)
         mirrorHttp = MirrorHttpClient(prefsStore)

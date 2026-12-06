@@ -178,6 +178,8 @@ data class LauncherPreferences(
     val dockShortcutTrigger: DockShortcutTrigger = DockShortcutTrigger.DOUBLE_CLICK,
     val doubleClickWindowMs: Int = 550,
     val launchOnBoot: Boolean = false,
+    val powerDisconnectAlert: Boolean = true,
+    val powerDisconnectSound: Boolean = true,
     val hasCompletedOnboarding: Boolean = false
 )
 

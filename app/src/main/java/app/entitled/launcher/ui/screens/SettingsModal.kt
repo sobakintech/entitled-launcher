@@ -1,6 +1,9 @@
 package app.entitled.launcher.ui.screens
 
+import android.Manifest
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -127,6 +130,19 @@ fun SettingsModal(
     var showSecret by remember { mutableStateOf(false) }
     var showAdvancedMirror by remember { mutableStateOf(false) }
     var showPasteJsonDialog by remember { mutableStateOf(false) }
+    var runTestAfterNotifGrant by remember { mutableStateOf(false) }
+
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        viewModel.refreshSystemState(force = true)
+        if (granted && runTestAfterNotifGrant) {
+            runTestAfterNotifGrant = false
+            viewModel.testPowerDisconnectAlert()
+        } else {
+            runTestAfterNotifGrant = false
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -612,6 +628,62 @@ fun SettingsModal(
                                         checked = prefs.launchOnBoot,
                                         onCheckedChange = viewModel::setLaunchOnBoot
                                     )
+                                }
+
+                                SettingsGroup(title = "Power alerts") {
+                                    SettingsToggleRow(
+                                        title = "Charger disconnect alert",
+                                        subtitle = "Notify when a power bank or cable stops charging (works in VR)",
+                                        checked = prefs.powerDisconnectAlert,
+                                        onCheckedChange = { enabled ->
+                                            viewModel.setPowerDisconnectAlert(enabled)
+                                            if (enabled && !permissions.notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                        }
+                                    )
+                                    if (prefs.powerDisconnectAlert) {
+                                        if (!permissions.notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            SettingsHairline()
+                                            SettingsRow(
+                                                title = "Notification permission",
+                                                subtitle = "Required to display VR notification banners"
+                                            ) {
+                                                SmallSettingsPill(
+                                                    label = "Allow",
+                                                    primary = true,
+                                                    onClick = {
+                                                        runTestAfterNotifGrant = false
+                                                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        SettingsHairline()
+                                        SettingsToggleRow(
+                                            title = "Play chime while awake",
+                                            subtitle = "Soft descending chime when power drops while wearing headset",
+                                            checked = prefs.powerDisconnectSound,
+                                            onCheckedChange = viewModel::setPowerDisconnectSound
+                                        )
+                                        SettingsHairline()
+                                        SettingsRow(
+                                            title = "Test alert",
+                                            subtitle = "Preview the notification and chime right now"
+                                        ) {
+                                            SmallSettingsPill(
+                                                label = "Test",
+                                                onClick = {
+                                                    if (!permissions.notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                        runTestAfterNotifGrant = true
+                                                        notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                    } else {
+                                                        viewModel.testPowerDisconnectAlert()
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
 
