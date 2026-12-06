@@ -10,7 +10,8 @@
 
 - **App launcher** with 16:9 covers for VR games and compact icons for regular apps, custom groups, sorting, playtime tracking, source badges, and global search.
 - **On-device sideloader** that pulls the latest public mirror config from a Telegram channel (or manual JSON), downloads and extracts multi-part `.7z` releases with OBB placement, and handles signature mismatches when updating.
-- **Modern Horizon OS support** (tested on v210), including controller `B`/`Y`/`Menu` shortcuts and optional launch on boot.
+- **Live headset telemetry** via a compact top status bar and dropdown showing real battery wattage (including plugged-in draining detection), charger limits, SoC/GPU temperature & load, live CPU clocks, thermal headroom, Wi-Fi link speed, local IP, LAN/internet ping, RAM, and storage.
+- **Modern Horizon OS support** (tested on v210) with controller `B`/`Y`/`Menu` shortcuts, optional launch on boot, and built-in GitHub Releases self-updates.
 
 ## Install
 
