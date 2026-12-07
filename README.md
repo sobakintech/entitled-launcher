@@ -70,3 +70,9 @@ For custom release signing in [release.yml](.github/workflows/release.yml), set 
 
 - [threethan](https://github.com/threethan) for Horizon OS v202+ launching notes and [MetaMetadata](https://github.com/threethan/MetaMetadata)
 - [7-Zip-JBinding-4Android](https://github.com/omicronapps/7-Zip-JBinding-4Android) for on-device `.7z` extraction
+
+## License
+
+Copyright (C) 2026 sobakintech
+
+Licensed under the [GNU General Public License v3.0](LICENSE).
